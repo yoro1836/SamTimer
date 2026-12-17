@@ -29,7 +29,7 @@
  *     order-1 page, then fix uid/gid.  The child forks a worker; fork's
  *     prepare_creds() normalizes cred/real_cred and allocates a real SELinux
  *     blob.  The worker execs ksud late-load, which resolves the installed
- *     manager's libksud.so and loads the matching android14-6.1 module.
+ *     manager's embedded KernelSU v3.3.2 LKM (android14-6.1).
  *     The parent parks with its socket buffers holding the fake cred page.
  *
  * The trigger leaves a stale timerqueue node; every failed plant parks
@@ -1195,9 +1195,10 @@ static void build_payload(unsigned char *buf, size_t off,
  * Shape copied verbatim from BuSung-dev/Root-My-Galaxy-Payloads
  * su_daemon.c:run_kernelsu_late_load -- the upstream flow verified across
  * the supported Samsung fleet (fusion-s24u inherited it from them):
- *   - ksud late-load --ephemeral --package-name me.weishu.kernelsu
- *     (no --allow-shell: su must come from the manager app only;
- *      no --kmi: ksud picks its embedded module from the running kernel)
+ *   - ksud late-load --package-name me.weishu.kernelsu
+ *     (KernelSU v3.3.2 CLI: no --allow-shell so su must come from the
+ *      manager app only; no --ephemeral on the 3.3.x line; no --kmi:
+ *      ksud picks its embedded android14-6.1 module from the running kernel)
  *   - executed through the /system/bin/logcat bind mount the C side set up
  *     in a private mount namespace (Android 16+ KDP SIGKILLs a directly
  *     exec'ed kdp-variant ksud); the namespace dies with this worker, so
@@ -1291,20 +1292,19 @@ static void write_ksu_script(void)
         "fi\n"
         /* If the C-side bind mount worked, /system/bin/logcat IS ksud
          * (KDP-safe path).  Real logcat never prints ksud/KernelSU.
-         * No --ephemeral: the e1s pair's ksud does not have that option
-         * (verified: late-load --help lists only magica/allow-shell/
-         * post-magica/kmi/package-name); plain late-load performs the
+         * KernelSU v3.3.2 late-load accepts only magica/allow-shell/
+         * post-magica/kmi/package-name; plain late-load performs the
          * full install, which is the device-tested flow for these pairs. */
         "if /system/bin/logcat --version 2>/dev/null | "
         "grep -qiE 'ksud|kernelsu'; then\n"
         "  echo '[ksu] bind mount active, exec via logcat path'\n"
         "  /system/bin/logcat late-load "
-        "--package-name com.rifsxd.ksunext\n"
+        "--package-name me.weishu.kernelsu\n"
         "  RC=$?\n"
         "else\n"
         "  echo '[ksu] no bind mount; direct exec (KDP may kill)'\n"
         "  \"$KSUD\" late-load "
-        "--package-name com.rifsxd.ksunext\n"
+        "--package-name me.weishu.kernelsu\n"
         "  RC=$?\n"
         "fi\n"
         "echo \"[ksu] late-load rc=$RC\"\n"
@@ -1378,8 +1378,9 @@ static void write_ksu_script(void)
  * su_daemon.c:verify_kernelsu_control: the KSU driver hands its control
  * fd out through the reboot() backdoor, then KSU_GET_INFO reports the
  * live module state (fusion-s24u verified output on this device family:
- * "KernelSU control verified version=32601 flags=0x5 uapi=2").  On a
- * stock kernel the magic reboot is just an EINVAL no-op.
+ * "KernelSU control verified version=32767 flags=0x5 uapi=7" for the
+ * v3.3.2 embedded LKM in late-load mode).  On a stock kernel the magic
+ * reboot is just an EINVAL no-op.
  */
 static int verify_ksu_control(void)
 {

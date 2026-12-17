@@ -12,6 +12,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify bundled KernelSU v3.3.2 ksud
+        run: |
+          printf '%s  %s\n' \
+            '6f8bea8ebd31517fa78b0f49855d2eec1505d4bc9891fc1e565d760a3d12833c' \
+            'app/src/main/jniLibs/arm64-v8a/libksud.so' | sha256sum -c -
+          grep -aq '3.3.2 (uapi: 7)' app/src/main/jniLibs/arm64-v8a/libksud.so
+          grep -aq 'android14-6.1_kernelsu.ko' app/src/main/jniLibs/arm64-v8a/libksud.so
+          ! grep -rn 'com.rifsxd.ksunext' app/src/main/cpp app/src/main/java
+
       # The exploit payload is plain C, but it is cross-compiled for arm64
       # by the same Gradle build, so the NDK is required alongside the SDK.
       - name: Set up JDK 17

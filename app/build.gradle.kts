@@ -74,8 +74,8 @@ android {
         applicationId = "com.roottimer.app"
         minSdk = 31
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     // Shared debug key: the repo ships the debug keystore so every build
@@ -135,8 +135,10 @@ dependencies {
 tasks.named("preBuild") { dependsOn(buildPayload) }
 
 // clean deletes build outputs; the generated payload lives in jniLibs,
-// so add it to the clean set (libksud.so is a hand-placed prebuilt and
-// is left alone).
+// so add it to the clean set (libksud.so is the pinned KernelSU v3.3.2
+// prebuilt release asset and is left alone).
+//   ksud-aarch64-linux-android sha256:
+//   6f8bea8ebd31517fa78b0f49855d2eec1505d4bc9891fc1e565d760a3d12833c
 tasks.named<Delete>("clean") {
     delete(file("src/main/jniLibs/arm64-v8a/libtimer.so"))
 }
