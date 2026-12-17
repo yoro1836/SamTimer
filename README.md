@@ -2,7 +2,7 @@
 
 One-tap Android root for Samsung Galaxy devices, built around the
 **CVE-2026-98260** timer exploit (posix-cpu-timers UAF) and a
-**KernelSU-Next** late-load module with Samsung KDP/RKP/DEFEX compatibility.
+**KernelSU v3.3.2** late-load module (embedded `android14-6.1` LKM, UAPI 7).
 
 > Based on the **CVE-2026-98260-aurora** repo — its timer LPE port
 > (real-cred zero-write / fake-cred ksud late-load chains) is what
@@ -14,14 +14,21 @@ One-tap Android root for Samsung Galaxy devices, built around the
 > the next reboot. Rebooting always restores the phone to a clean, unrooted
 > state.
 
+> [!CAUTION]
+> KernelSU v3.3.2 is upstream `tiann/KernelSU` (UAPI 7, manager
+> `me.weishu.kernelsu`). It replaces the previous KernelSU-Next 3.4.2
+> (`ksud-next-generic-kdp`, UAPI 5, manager `com.rifsxd.ksunext`). Upstream
+> 3.3.2 does not carry the Samsung no-patch-text/KDP delta, so the Exynos 2400
+> device gate is still **unverified** — see `KERNELSU_UPGRADE.md`.
+
 ## Overview
 
 | | |
 | --- | --- |
 | Exploit | CVE-2026-98260 (timer.c payload, built by Gradle) |
-| Root module | KernelSU-Next 3.4.2 (`ksud-next-generic-kdp`, android14-6.1 no-patch-text) |
+| Root module | KernelSU v3.3.2 (`ksud-aarch64-linux-android`, embedded `android14-6.1_kernelsu.ko`, UAPI 7) |
 | Execution context | Shizuku shell (uid 2000) |
-| su authorization | KernelSU-Next manager (`com.rifsxd.ksunext`), domain `u:r:ksu:s0` |
+| su authorization | KernelSU manager (`me.weishu.kernelsu`, v3.3.2 release APK), domain `u:r:ksu:s0` |
 | Root lifetime | Per-boot (ephemeral — cleared on reboot) |
 
 Tested on **SM-S921N** (e1s, Exynos 2400), kernel
@@ -53,8 +60,12 @@ Tested on **SM-S921N** (e1s, Exynos 2400), kernel
 
 1. **Shizuku** running (wireless debugging). For auto-root: enable Shizuku's
    boot auto-start and grant its permission to SamTimer once.
-2. **KernelSU-Next manager** (`com.rifsxd.ksunext`) installed — su is only
-   granted to apps the manager authorizes.
+2. **KernelSU manager** (`me.weishu.kernelsu`) v3.3.2 installed — the official
+   release APK `KernelSU_v3.3.2_32767-release.apk` (SHA-256
+   `6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790`).
+   The previous KernelSU-Next manager (`com.rifsxd.ksunext`) is not recognized
+   by the upstream v3.3.2 kernel module. su is only granted to apps the
+   manager authorizes.
 
 ## Build
 
@@ -67,7 +78,10 @@ Tested on **SM-S921N** (e1s, Exynos 2400), kernel
   `app/src/main/jniLibs/arm64-v8a/libtimer.so` by the `buildPayload` task
   (NDK is auto-detected: `ANDROID_NDK_HOME` → `local.properties` → SDK →
   `~/android-ndk-r27c`)
-- `libksud.so` is a prebuilt KernelSU-Next late-load daemon
+- `libksud.so` is the pinned upstream KernelSU v3.3.2 late-load daemon plus
+  its embedded `android14-6.1` LKM (`ksud-aarch64-linux-android`, SHA-256
+  `6f8bea8ebd31517fa78b0f49855d2eec1505d4bc9891fc1e565d760a3d12833c`);
+  CI verifies the hash before building
 - `./gradlew clean` removes all outputs **including** the generated payload
   (the prebuilt `libksud.so` is kept)
 
@@ -75,7 +89,7 @@ Tested on **SM-S921N** (e1s, Exynos 2400), kernel
 
 1. Start Shizuku, open SamTimer
 2. Tap **Root now** → confirm → wait 1–7 minutes
-3. Grant `su` to your apps in the KernelSU-Next manager
+3. Grant `su` to your apps in the KernelSU manager (`me.weishu.kernelsu`)
 4. Optionally enable **Auto-root after reboot**
 
 ## Chain
@@ -86,9 +100,10 @@ Tested on **SM-S921N** (e1s, Exynos 2400), kernel
    the policy-loaded flag and breaks every property write)
 2. The root worker adopts `u:r:init:s0`, binds `ksud` over `/system/bin/logcat`
    inside a private mount namespace (KDP-safe exec) and runs
-   `late-load --package-name com.rifsxd.ksunext`
-3. KernelSU-Next loads (no-patch-text build — live text patching panics on
-   Exynos 2400), SELinux is restored to enforcing by ksud
+   `late-load --package-name me.weishu.kernelsu`
+3. KernelSU v3.3.2 loads its embedded LKM and restores SELinux to enforcing
+   (upstream 3.3.2 uses the lkm-image bootstrap; whether Exynos 2400 tolerates
+   its text patching is the open device-gate item in `KERNELSU_UPGRADE.md`)
 4. Success is verified through the KSU driver's `reboot()` backdoor ioctl
 5. Failed-plant zombies are made reap-safe first — their posix-cpu-timer
    queue leftmost pointers are zeroed through the write primitive, so
@@ -111,10 +126,12 @@ Tested on **SM-S921N** (e1s, Exynos 2400), kernel
   methodology (exact-release vermagic, no-patch-text for Exynos)
 - [rushiranpise/Root-My-Galaxy-Payloads](https://github.com/rushiranpise/Root-My-Galaxy-Payloads) —
   Samsung delta patches for KernelSU 3.2.5–3.4.2, KernelSU-Next and
-  ReSukiSU; `ksud-next-generic-kdp` (KernelSU-Next 3.4.2) used here
-- [tiann/KernelSU](https://github.com/tiann/KernelSU) ·
-  [KernelSU-Next/KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next) —
-  the root module lineage
+  ReSukiSU; source of the prior `ksud-next-generic-kdp` (KernelSU-Next 3.4.2)
+  artifact replaced in this upgrade
+- [tiann/KernelSU](https://github.com/tiann/KernelSU) — v3.3.2 `ksud` release
+  asset and embedded LKM now bundled in `libksud.so`
+- [KernelSU-Next/KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next) —
+  previous root module lineage
 - [DirtyFrag](https://github.com/mitschud/DirtyFrag) (CVE-2026-43284, DFRoot
   lineage) — the autorun / failed-run-interlock pattern
 - [Shizuku](https://github.com/RikkaApps/Shizuku) — shell-uid execution
