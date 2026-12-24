@@ -45,6 +45,12 @@
     <string name="safe_title">Safe boot (block modules)</string>
     <string name="safe_desc">Next run disables every KSU module and parks service.d / post-fs-data.d — for a module that boot-loops the phone · turn off to restore on the run after</string>
 
+    <!-- Manager app selection -->
+    <string name="manager_title">Manager app</string>
+    <string name="manager_desc">Choose which manager receives su authorization on the next run</string>
+    <string name="manager_ksunext">KernelSU-Next</string>
+    <string name="manager_ksu">KernelSU</string>
+
     <!-- Post-boot settle hold -->
     <string name="status_settle_fmt">Waiting for the system to settle — %ds</string>
     <string name="log_settle_wait">boot settle: holding the run for %ds (early runs fail more often)</string>

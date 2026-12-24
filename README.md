@@ -2,7 +2,7 @@
 
 One-tap Android root for Samsung Galaxy devices, built around the
 **CVE-2026-98260** timer exploit (posix-cpu-timers UAF) and a
-**KernelSU-Next** late-load module with Samsung KDP/RKP/DEFEX compatibility.
+**KernelSU-Next** / **KernelSU** late-load module with Samsung KDP/RKP/DEFEX compatibility.
 
 > Based on the **CVE-2026-98260-aurora** repo — its timer LPE port
 > (real-cred zero-write / fake-cred ksud late-load chains) is what
@@ -21,7 +21,7 @@ One-tap Android root for Samsung Galaxy devices, built around the
 | Exploit | CVE-2026-98260 (timer.c payload, built by Gradle) |
 | Root module | KernelSU-Next 3.4.2 (`ksud-next-generic-kdp`, android14-6.1 no-patch-text) |
 | Execution context | Shizuku shell (uid 2000) |
-| su authorization | KernelSU-Next manager (`com.rifsxd.ksunext`), domain `u:r:ksu:s0` |
+| su authorization | KernelSU-Next (`com.rifsxd.ksunext`) or KernelSU (`me.weishu.kernelsu`) manager, domain `u:r:ksu:s0` |
 | Root lifetime | Per-boot (ephemeral — cleared on reboot) |
 
 Tested on **SM-S921N** (e1s, Exynos 2400), kernel
@@ -46,6 +46,10 @@ Tested on **SM-S921N** (e1s, Exynos 2400), kernel
   and the following run restores everything (the auto-root chain re-establishes
   root every boot regardless, so the fix reaches you even if the phone
   boot-looped)
+- **Manager app selector** — choose between **KernelSU-Next**
+  (`com.rifsxd.ksunext`, default) and **KernelSU** (`me.weishu.kernelsu`);
+  the payload reads the choice straight out of the app's prefs XML at stage
+  time (same pattern as safe boot)
 - The exploit payload is compiled automatically by Gradle — `assembleDebug`
   always ships a fresh binary
 
@@ -53,8 +57,9 @@ Tested on **SM-S921N** (e1s, Exynos 2400), kernel
 
 1. **Shizuku** running (wireless debugging). For auto-root: enable Shizuku's
    boot auto-start and grant its permission to SamTimer once.
-2. **KernelSU-Next manager** (`com.rifsxd.ksunext`) installed — su is only
-   granted to apps the manager authorizes.
+2. **KernelSU-Next manager** (`com.rifsxd.ksunext`) or **KernelSU manager** (`me.weishu.kernelsu`) installed — su is only
+   granted to apps the manager authorizes. Select the one you use in the
+   app's **Manager app** setting.
 
 ## Build
 
@@ -75,7 +80,7 @@ Tested on **SM-S921N** (e1s, Exynos 2400), kernel
 
 1. Start Shizuku, open SamTimer
 2. Tap **Root now** → confirm → wait 1–7 minutes
-3. Grant `su` to your apps in the KernelSU-Next manager
+3. Grant `su` to your apps in the KernelSU-Next / KernelSU manager
 4. Optionally enable **Auto-root after reboot**
 
 ## Chain
@@ -84,9 +89,10 @@ Tested on **SM-S921N** (e1s, Exynos 2400), kernel
    `creds_hash` slot, installs a forged uid-0 cred (the `selinux_state` write
    lands at `-7` so `initialized` survives — an 8-byte zero at offset 0 kills
    the policy-loaded flag and breaks every property write)
-2. The root worker adopts `u:r:init:s0`, binds `ksud` over `/system/bin/logcat`
-   inside a private mount namespace (KDP-safe exec) and runs
-   `late-load --package-name com.rifsxd.ksunext`
+2. The root worker adopts `u:r:init:s0`, reads the selected manager from
+   prefs (`com.rifsxd.ksunext` by default, or `me.weishu.kernelsu`), binds
+   `ksud` over `/system/bin/logcat` inside a private mount namespace
+   (KDP-safe exec) and runs `late-load --package-name <manager>`
 3. KernelSU-Next loads (no-patch-text build — live text patching panics on
    Exynos 2400), SELinux is restored to enforcing by ksud
 4. Success is verified through the KSU driver's `reboot()` backdoor ioctl

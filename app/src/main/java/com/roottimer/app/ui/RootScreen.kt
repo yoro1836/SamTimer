@@ -28,6 +28,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.roottimer.app.Prefs
 import com.roottimer.app.R
 
 /** One app-level status line: dot + label + colored text. */
@@ -90,6 +93,8 @@ fun RootScreen(
     onAutoToggle: (Boolean) -> Unit,
     safeMode: Boolean,
     onSafeToggle: (Boolean) -> Unit,
+    ksuManager: String,
+    onManagerChange: (String) -> Unit,
 ) {
     Surface(color = Bg, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -296,6 +301,55 @@ fun RootScreen(
                             uncheckedTrackColor = Surface2
                         )
                     )
+                }
+
+                HorizontalDivider(
+                    Modifier.padding(horizontal = 18.dp),
+                    color = Surface2
+                )
+
+                // ── Manager selection: KernelSU-Next or KernelSU ──────
+                Column(
+                    Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.manager_title),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary
+                    )
+                    Text(
+                        stringResource(R.string.manager_desc),
+                        fontSize = 11.sp,
+                        color = TextSecondary
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = ksuManager == Prefs.MANAGER_KSUNEXT,
+                            onClick = { onManagerChange(Prefs.MANAGER_KSUNEXT) },
+                            label = { Text(stringResource(R.string.manager_ksunext)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Accent,
+                                selectedLabelColor = OnAccent,
+                                containerColor = Surface2,
+                                labelColor = TextPrimary
+                            ),
+                            border = null
+                        )
+                        FilterChip(
+                            selected = ksuManager == Prefs.MANAGER_KSU,
+                            onClick = { onManagerChange(Prefs.MANAGER_KSU) },
+                            label = { Text(stringResource(R.string.manager_ksu)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Accent,
+                                selectedLabelColor = OnAccent,
+                                containerColor = Surface2,
+                                labelColor = TextPrimary
+                            ),
+                            border = null
+                        )
+                    }
                 }
             }
 

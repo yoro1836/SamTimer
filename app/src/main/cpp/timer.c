@@ -1289,6 +1289,18 @@ static void write_ksu_script(void)
         "  RO_COUNT=$(sh /data/local/tmp/samtimer/set_ro_blocks.sh 2>/dev/null)\n"
         "  echo \"[ro] partitions set read-only: $RO_COUNT\"\n"
         "fi\n"
+        /* Manager selection: read the app's SharedPreferences XML directly
+         * (same DirtyFrag pattern as safe_mode).  Default to KernelSU-Next
+         * if unset or unrecognized. */
+        "MANAGER=com.rifsxd.ksunext\n"
+        "if [ -r \"$PF\" ]; then\n"
+        "  if grep -q '<string name=\"ksu_manager\">me.weishu.kernelsu</string>' \"$PF\" 2>/dev/null; then\n"
+        "    MANAGER=me.weishu.kernelsu\n"
+        "  elif grep -q '<string name=\"ksu_manager\">com.rifsxd.ksunext</string>' \"$PF\" 2>/dev/null; then\n"
+        "    MANAGER=com.rifsxd.ksunext\n"
+        "  fi\n"
+        "fi\n"
+        "echo \"[ksu] manager=$MANAGER\"\n"
         /* If the C-side bind mount worked, /system/bin/logcat IS ksud
          * (KDP-safe path).  Real logcat never prints ksud/KernelSU.
          * No --ephemeral: the e1s pair's ksud does not have that option
@@ -1299,12 +1311,12 @@ static void write_ksu_script(void)
         "grep -qiE 'ksud|kernelsu'; then\n"
         "  echo '[ksu] bind mount active, exec via logcat path'\n"
         "  /system/bin/logcat late-load "
-        "--package-name com.rifsxd.ksunext\n"
+        "--package-name \"$MANAGER\"\n"
         "  RC=$?\n"
         "else\n"
         "  echo '[ksu] no bind mount; direct exec (KDP may kill)'\n"
         "  \"$KSUD\" late-load "
-        "--package-name com.rifsxd.ksunext\n"
+        "--package-name \"$MANAGER\"\n"
         "  RC=$?\n"
         "fi\n"
         "echo \"[ksu] late-load rc=$RC\"\n"

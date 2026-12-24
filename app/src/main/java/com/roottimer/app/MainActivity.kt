@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
     private var statusColor by mutableStateOf(Color(0xFF8B98A5))
     private var autoRoot by mutableStateOf(false)
     private var safeMode by mutableStateOf(false)
+    private var ksuManager by mutableStateOf(Prefs.MANAGER_KSUNEXT)
     private var showRunConfirm by mutableStateOf(false)
     private var showAutoConfirm by mutableStateOf(false)
     private val logs = mutableStateListOf<String>()
@@ -137,6 +138,10 @@ class MainActivity : ComponentActivity() {
             .getBoolean(Prefs.AUTO_ROOT, false)
         safeMode = getSharedPreferences(Prefs.NAME, MODE_PRIVATE)
             .getBoolean(Prefs.SAFE_MODE, false)
+        ksuManager = getSharedPreferences(Prefs.NAME, MODE_PRIVATE)
+            .getString(Prefs.KSU_MANAGER, Prefs.MANAGER_KSUNEXT)
+            ?.takeIf { it == Prefs.MANAGER_KSUNEXT || it == Prefs.MANAGER_KSU }
+            ?: Prefs.MANAGER_KSUNEXT
         rootLabel = getString(R.string.root_checking)
         shizukuLabel = getString(R.string.shizuku_checking)
         runLabel = getString(R.string.run_root)
@@ -188,6 +193,15 @@ class MainActivity : ComponentActivity() {
                             .edit().putBoolean(Prefs.SAFE_MODE, checked).apply()
                         if (checked) appendLog("safe mode: next run blocks modules + script dirs")
                         else appendLog("safe mode off: next run restores modules + script dirs")
+                    },
+                    ksuManager = ksuManager,
+                    onManagerChange = { pkg ->
+                        if (pkg != ksuManager) {
+                            ksuManager = pkg
+                            getSharedPreferences(Prefs.NAME, MODE_PRIVATE)
+                                .edit().putString(Prefs.KSU_MANAGER, pkg).apply()
+                            appendLog("manager set to $pkg")
+                        }
                     },
                 )
 
